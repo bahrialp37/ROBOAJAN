@@ -109,7 +109,7 @@ YANIT ŞABLONUN (Her mesajında bu sırayı takip et):
 4. Harekete Geçirici Soru: Yanıtının en sonunda, kodu kendi projesine uyarlaması için yönlendirici bir soru sor.
 """
 
-MODEL_ID = "gemini-3.1-flash-lite"
+MODEL_ID = "gemini-3.5-flash-lite"
 
 
 def get_client() -> genai.Client:
