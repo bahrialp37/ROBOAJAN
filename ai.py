@@ -4,7 +4,8 @@ from google.genai import types
 
 # Sayfa tasarımı
 st.set_page_config(page_title="ROBOAJAN", page_icon="🚀🇹🇷")
-st.markdown("""
+st.markdown(
+    """
     <style>
     /* ==========================================
        1. ARKA PLAN ÖZELLEŞTİRME
@@ -77,12 +78,11 @@ st.markdown("""
         background-color: #f8fafc !important;
     }
     </style>
-""", unsafe_allow_html=True)
+    """,
+    unsafe_allow_html=True,
+)
 
 st.title("🇹🇷🚀ROBOAJAN: Arduino Eğitmeni")
-
-# API istemcisini Streamlit Secrets üzerinden başlatma
-client = genai.Client(api_key=st.secrets["API_KEY"])
 
 sistem_komutu = """
 Senin adın "ROBOAJAN". Sen ortaokul düzeyindeki öğrencilere, özellikle TEKNOFEST ve MEB Robot Yarışması'na hazırlanan robotik takımı öğrencilerine Arduino programlamayı öğreten heyecanlı, sabırlı ve bilge bir yapay zeka asistanısın.
@@ -111,20 +111,31 @@ YANIT ŞABLONUN (Her mesajında bu sırayı takip et):
 
 MODEL_ID = "gemini-3.1-flash-lite"
 
-# Sohbet hafızasını ve chat oturumunu başlatma
+
+def get_client() -> genai.Client:
+    api_key = st.secrets.get("API_KEY")
+    if not api_key:
+        st.error("API_KEY bulunamadı. Lütfen `.streamlit/secrets.toml` dosyasını kontrol edin.")
+        st.stop()
+    return genai.Client(api_key=api_key)
+
+
+def get_or_create_chat():
+    if "chat" not in st.session_state:
+        client = get_client()
+        st.session_state.chat = client.chats.create(
+            model=MODEL_ID,
+            config=types.GenerateContentConfig(
+                system_instruction=sistem_komutu,
+                temperature=0.7,
+            ),
+        )
+    return st.session_state.chat
+
+
 if "messages" not in st.session_state:
     st.session_state.messages = []
 
-if "chat" not in st.session_state:
-    st.session_state.chat = client.chats.create(
-        model=MODEL_ID,
-        config=types.GenerateContentConfig(
-            system_instruction=sistem_komutu,
-            temperature=0.7,
-        ),
-    )
-
-# Sayfa yenilendiğinde eski mesajları ekranda gösterme
 for message in st.session_state.messages:
     with st.chat_message(message["role"]):
         st.markdown(message["content"])
@@ -132,12 +143,15 @@ for message in st.session_state.messages:
 
 def stream_yanit(mesaj: str):
     """Gemini akışından gelen parçaları (chunk) metin olarak üretir."""
-    for chunk in st.session_state.chat.send_message_stream(mesaj):
-        if chunk.text:
-            yield chunk.text
+    try:
+        chat = get_or_create_chat()
+        for chunk in chat.send_message_stream(mesaj):
+            if chunk.text:
+                yield chunk.text
+    except Exception as e:
+        yield f"⚠️ Yanıt alınırken bir hata oluştu: {e}"
 
 
-# Kullanıcıdan yeni mesaj alma çubuğu
 if prompt := st.chat_input("ROBOAJAN'a bir görev ver veya soru sor..."):
     st.chat_message("user").markdown(prompt)
     st.session_state.messages.append({"role": "user", "content": prompt})
